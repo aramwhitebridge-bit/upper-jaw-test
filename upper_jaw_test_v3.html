@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="hy">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Թեստ — Վերին ծնոտի (maxilla) - v3</title>
+<style>
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;padding:18px;max-width:980px;margin:auto;line-height:1.5}
+  h1{font-size:1.6rem}
+  button{padding:8px 12px;margin:6px;border-radius:8px;border:1px solid #888;background:#f3f3f3;cursor:pointer}
+  .card{border:1px solid #ddd;padding:12px;border-radius:10px;margin:10px 0}
+  .q{margin:12px 0;padding:8px;border-radius:8px}
+  label{display:block;margin:6px 0}
+  input[type="text"], input[type="password"]{padding:8px;width:100%;box-sizing:border-box}
+  .small{font-size:0.9rem;color:#555}
+  #resultsList{max-height:360px;overflow:auto;border-top:1px dashed #ccc;padding-top:8px}
+  table{width:100%;border-collapse:collapse}
+  th,td{border:1px solid #ddd;padding:6px;text-align:left}
+  .correct{background:#dff0d8} /* green */
+  .wrong{background:#f8d7da}   /* red */
+  .admin-panel{background:#fffbea;padding:10px;border:1px solid #f0e68c}
+  .badge{display:inline-block;padding:4px 8px;border-radius:10px;background:#eee;margin-left:6px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<h1>Թեստ — Վերին ծնոտի (maxilla) — v3</h1>
+
+<div>
+  <button id="btnSolve">Լուծել թեստը</button>
+  <button id="btnView">Դիտել բոլոր արդյունքները</button>
+  <button id="btnExport">Արտահանել CSV</button>
+  <button id="btnAdmin">Ադմին մուտք</button>
+</div>
+
+<div id="solve" class="card hidden">
+  <h3>Լուծել թեստը</h3>
+  <label>Անուն, ազգանուն <input id="fullname" type="text" placeholder="Արմեն Օրբելյան"></label>
+  <div id="questions"></div>
+  <button id="submitBtn">Ուղարկել և Ստուգել</button>
+  <div id="score" style="margin-top:10px"></div>
+</div>
+
+<div id="view" class="card hidden">
+  <h3>Բոլոր արդյունքները</h3>
+  <div id="resultsList"><em>Ոչ մի արդյունք դեռ</em></div>
+</div>
+
+<div id="adminModal" class="card hidden">
+  <h3>Ադմին մուտք</h3>
+  <div id="adminLogin">
+    <label>Լոգին <input id="adminUser" type="text" placeholder="լոգին"></label>
+    <label>Գաղտնաբառ <input id="adminPass" type="password" placeholder="գաղտնաբառ"></label>
+    <button id="adminLoginBtn">Մուտք</button>
+    <div id="adminMsg" class="small"></div>
+  </div>
+
+  <div id="adminPanel" class="admin-panel hidden">
+    <p><strong>Բարի գալուստ ադմին</strong></p>
+    <label>Թեստի հարցերի քանակը <input id="qCount" type="number" min="1" max="100" style="width:120px"></label>
+    <button id="applyQCount">Փոփոխել քանակը</button>
+    <button id="addQuestionBtn">Ավելացնել հարց</button>
+    <button id="clearResultsBtn">Ջնջել բոլոր արդյունքները</button>
+  </div>
+</div>
+
+<hr>
+
+<script>
+const ADMIN_USER = 'miban';
+const ADMIN_PASS = '12345687ut';
+
+// Demo questions
+let questions = [];
+for(let i=0;i<30;i++){
+  questions.push({q:(i+1)+". Դեմո հարց", choices:["A","B","C","D"], answer:0});
+}
+
+// UI refs
+const btnSolve=document.getElementById('btnSolve');
+const btnView=document.getElementById('btnView');
+const btnExport=document.getElementById('btnExport');
+const btnAdmin=document.getElementById('btnAdmin');
+const solve=document.getElementById('solve');
+const view=document.getElementById('view');
+const questionsDiv=document.getElementById('questions');
+const submitBtn=document.getElementById('submitBtn');
+const scoreDiv=document.getElementById('score');
+const resultsList=document.getElementById('resultsList');
+const adminModal=document.getElementById('adminModal');
+const adminLogin=document.getElementById('adminLogin');
+const adminPanel=document.getElementById('adminPanel');
+const adminMsg=document.getElementById('adminMsg');
+
+btnSolve.addEventListener('click',()=>{showSolve();});
+btnView.addEventListener('click',()=>{showView();});
+btnExport.addEventListener('click',()=>{exportCSV();});
+btnAdmin.addEventListener('click',()=>{adminModal.classList.toggle('hidden');});
+
+function renderQuestions(showCorrect=false,userAnswers={}){
+  questionsDiv.innerHTML='';
+  questions.forEach((item,i)=>{
+    const div=document.createElement('div');div.className='q';div.id='qwrap'+i;
+    div.innerHTML='<strong>'+item.q+'</strong>';
+    item.choices.forEach((c,j)=>{
+      const id='q'+i+'c'+j;
+      const checked=(userAnswers[i]===j)?'checked':'';
+      div.innerHTML+='<label id="lab_'+id+'"><input type="radio" name="q'+i+'" value="'+j+'" id="'+id+'" '+checked+'> '+c+'</label>';
+    });
+    questionsDiv.appendChild(div);
+  });
+  if(showCorrect){
+    questions.forEach((item,i)=>{
+      const userSel=userAnswers[i];
+      item.choices.forEach((c,j)=>{
+        const lab=document.getElementById('lab_q'+i+'c'+j);
+        if(!lab) return;
+        if(j===item.answer) lab.classList.add('correct');
+        if(userSel!=null && userSel!==item.answer && j===userSel) lab.classList.add('wrong');
+      });
+    });
+  }
+}
+
+function showSolve(){solve.classList.remove('hidden');view.classList.add('hidden');renderQuestions();window.scrollTo(0,0);}
+function showView(){view.classList.remove('hidden');solve.classList.add('hidden');displayResults();window.scrollTo(0,0);}
+
+function getAnswers(){
+  let correct=0;let ua={};
+  questions.forEach((it,i)=>{
+    const sel=document.querySelector('input[name="q'+i+'"]:checked');
+    if(sel){ua[i]=parseInt(sel.value);if(parseInt(sel.value)===it.answer) correct++;}
+  });
+  return {correct,total:questions.length,ua};
+}
+
+function saveSubmission(name,score,total,ua){
+  const key='uj_submissions_v3';
+  let arr=JSON.parse(localStorage.getItem(key)||'[]');
+  arr.push({name:name||'Անհայտ',score,total,ts:new Date().toISOString(),ua});
+  localStorage.setItem(key,JSON.stringify(arr));
+}
+
+submitBtn.addEventListener('click',()=>{
+  const name=document.getElementById('fullname').value.trim();
+  const res=getAnswers();
+  scoreDiv.innerHTML='<strong>Ձեր նիշը՝ '+res.correct+' / '+res.total+'</strong>';
+  renderQuestions(true,res.ua);
+  saveSubmission(name,res.correct,res.total,res.ua);
+});
+
+function displayResults(){
+  const key='uj_submissions_v3';
+  let arr=JSON.parse(localStorage.getItem(key)||'[]');
+  if(arr.length===0){resultsList.innerHTML='<em>Ոչ մի պատասխան դեռ</em>';return;}
+  arr.sort((a,b)=>(b.score/b.total)-(a.score/a.total));
+  let html='<table><tr><th>#</th><th>Անուն</th><th>Գրանցում</th><th>Ժամ</th></tr>';
+  arr.forEach((r,i)=>{
+    html+='<tr><td>'+(i+1)+'</td><td>'+escapeHTML(r.name)+'</td><td>'+r.score+'/'+r.total+'</td><td>'+new Date(r.ts).toLocaleString()+'</td></tr>';
+  });
+  html+='</table>';
+  resultsList.innerHTML=html;
+}
+
+function exportCSV(){
+  const key='uj_submissions_v3';
+  let arr=JSON.parse(localStorage.getItem(key)||'[]');
+  if(arr.length===0){alert('Ոչ մի տվյալ արտահանել չկա');return;}
+  let csv='name,score,total,ts\n';
+  arr.forEach(r=>{csv+='"'+(r.name.replace(/"/g,'""'))+'",'+r.score+','+r.total+','+r.ts+'\n';});
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download='uj_results_v3.csv';a.click();
+  URL.revokeObjectURL(url);
+}
+
+// Admin login
+document.getElementById('adminLoginBtn').addEventListener('click',()=>{
+  const u=document.getElementById('adminUser').value.trim();
+  const p=document.getElementById('adminPass').value;
+  if(u===ADMIN_USER && p===ADMIN_PASS){
+    adminLogin.classList.add('hidden');
+    adminPanel.classList.remove('hidden');
+    document.getElementById('qCount').value=questions.length;
+    adminMsg.innerText='Մուտքը հաջողվեց';
+  } else {
+    adminMsg.innerText='Սխալ տվյալներ';
+  }
+});
+
+// Only admin can modify
+document.getElementById('applyQCount').addEventListener('click',()=>{
+  const newCount=parseInt(document.getElementById('qCount').value);
+  if(Number.isNaN(newCount)||newCount<1||newCount>100){adminMsg.innerText='Անհավասար քանակ';return;}
+  if(newCount>questions.length){
+    for(let i=questions.length;i<newCount;i++){
+      questions.push({q:(i+1)+'. լրացուցիչ հարց',choices:["A","B","C","D"],answer:0});
+    }
+  } else {
+    questions=questions.slice(0,newCount);
+  }
+  adminMsg.innerText='Հարցերի քանակը փոխվեց՝ '+questions.length;
+  if(!solve.classList.contains('hidden')) renderQuestions();
+});
+
+document.getElementById('addQuestionBtn').addEventListener('click',()=>{
+  const i=questions.length+1;
+  questions.push({q:i+'. նոր հարց',choices:["A","B","C","D"],answer:0});
+  adminMsg.innerText='Ավելացվեց հարց՝ '+questions.length;
+  if(!solve.classList.contains('hidden')) renderQuestions();
+});
+
+document.getElementById('clearResultsBtn').addEventListener('click',()=>{
+  const key='uj_submissions_v3';
+  localStorage.removeItem(key);
+  displayResults();
+  adminMsg.innerText='Բոլոր արդյունքները ջնջվեցին (միայն ադմին մուտքով)';
+});
+
+function escapeHTML(s){return String(s).replace(/[&<>"']/g,function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m];});}
+
+renderQuestions();
+</script>
+</body>
+</html>
